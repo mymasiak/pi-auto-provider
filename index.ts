@@ -37,9 +37,12 @@
 // provider (opencode-go, deepseek, ...) or you will override its models.
 //
 // Set $PI_AUTO_PROVIDER_CONFIG to point at a different endpoints.json.
+//
+// Debug logging: set $PI_AUTO_PROVIDER_DEBUG (any truthy value) for verbose
+// pi-native debug output via console.log, covering config resolution, per-
+// endpoint discovery requests, capability detection, and registration.
 
 import { readFileSync } from "node:fs";
-import { inspect } from "node:util";
 import { fileURLToPath } from "node:url";
 import type { ExtensionAPI, ProviderConfig } from "@earendil-works/pi-coding-agent";
 
@@ -60,6 +63,14 @@ type Endpoint = {
   maxTokens?: number;
   cost?: { input: number; output: number; cacheRead: number; cacheWrite: number };
 };
+
+// ── Debug logging ────────────────────────────────────────────────────────
+
+const DEBUG = Boolean(process.env.PI_AUTO_PROVIDER_DEBUG);
+
+function debug(...args: unknown[]): void {
+  if (DEBUG) console.log("[pi-auto-provider:debug]", ...args);
+}
 
 type RawModel = {
   id: string;
@@ -95,8 +106,12 @@ function loadConfig(): { endpoints?: Endpoint[] } | null {
   const path =
     process.env.PI_AUTO_PROVIDER_CONFIG ??
     fileURLToPath(new URL("./endpoints.json", import.meta.url));
+  debug(`config path: ${path}`);
   try {
-    return JSON.parse(readFileSync(path, "utf8")) as { endpoints?: Endpoint[] };
+    const config = JSON.parse(readFileSync(path, "utf8")) as { endpoints?: Endpoint[] };
+    const ids = (config.endpoints ?? []).map((e) => e.id).join(", ");
+    debug(`parsed config: ${config.endpoints?.length ?? 0} endpoint(s): ${ids || "(none)"}`);
+    return config;
   } catch (err) {
     const code = (err as NodeJS.ErrnoException)?.code;
     if (code === "ENOENT") {
@@ -134,15 +149,22 @@ function resolvedOrUndefined(value: string | undefined): string | undefined {
 async function register(pi: ExtensionAPI, ep: Endpoint): Promise<void> {
   const base = ep.baseUrl.replace(/\/+$/, "");
   const key = resolvedOrUndefined(ep.apiKey);
+  debug(`register "${ep.id}": GET ${base}/models (auth: ${key ? "bearer key" : "none"})`);
   const res = await fetch(`${base}/models`, {
     headers: key ? { Authorization: `Bearer ${key}` } : {},
   });
   if (!res.ok) throw new Error(`GET ${base}/models -> HTTP ${res.status} ${res.statusText}`);
+  debug(`"${ep.id}": HTTP ${res.status}, parsing payload`);
   const payload = (await res.json()) as { data?: RawModel[] } | RawModel[];
   const data = Array.isArray(payload) ? payload : (payload.data ?? []);
+  debug(`"${ep.id}": ${data.length} raw model(s) in /v1/models`);
 
   // Filter out non-chat models (image, video, audio, etc.)
+  const skipped = data.filter((m) => m.id && isNonChat(m));
   const chatModels = data.filter((m) => m.id && !isNonChat(m));
+  if (skipped.length > 0) {
+    debug(`"${ep.id}": skipping ${skipped.length} non-chat model(s): ${skipped.map((m) => m.id).join(", ")}`);
+  }
   if (chatModels.length === 0) throw new Error("no chat models in /v1/models response");
   let reasoningCount = 0;
   let visionCount = 0;
@@ -152,6 +174,9 @@ async function register(pi: ExtensionAPI, ep: Endpoint): Promise<void> {
     const modelVision = hasCap(caps, "vision");
     if (modelReasoning) reasoningCount++;
     if (modelVision) visionCount++;
+    debug(
+      `"${ep.id}" "${m.id}": caps=[${caps.join(", ")}] -> reasoning=${modelReasoning} vision=${modelVision}`,
+    );
     return {
       id: m.id,
       name: m.id,
@@ -172,6 +197,7 @@ async function register(pi: ExtensionAPI, ep: Endpoint): Promise<void> {
     models,
   };
   pi.registerProvider(ep.id, config);
+  debug(`"${ep.id}": registered provider, ${models.length} chat models`);
   console.log(
     `[pi-auto-provider] "${ep.id}": ${models.length} chat models, ` +
       `${reasoningCount} thinking, ${visionCount} vision | ${base}`,

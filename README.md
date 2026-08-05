@@ -22,7 +22,6 @@ and the provider + models appear in `/model` and `pi --list-models`.
   "endpoints": [
     {
       "id": "my-llm",                            // provider name in /model
-      "name": "My LLM",                          // optional display name
       "baseUrl": "https://api.example.com/v1",   // /models lives under this
       "apiKey": "$MY_LLM_API_KEY",               // $ENV_VAR, ${ENV_VAR} or literal
       "api": "openai-completions",               // default; see below

@@ -16,7 +16,6 @@
 //     "endpoints": [
 //       {
 //         "id": "my-llm",                              // provider name in /model
-//         "name": "My LLM",                            // optional display name
 //         "baseUrl": "https://api.example.com/v1",     // /models lives under this
 //         "apiKey": "$MY_LLM_API_KEY",                 // $ENV_VAR, ${ENV_VAR} or literal
 //         "api": "openai-completions",                 // default; see below
@@ -57,7 +56,6 @@ const DEFAULT_API = "openai-completions";
 
 type Endpoint = {
   id: string;
-  name?: string;
   baseUrl: string;
   apiKey?: string;
   api?: string;
@@ -217,7 +215,7 @@ async function register(pi: ExtensionAPI, ep: Endpoint): Promise<void> {
   });
 
   const config: ProviderConfig = {
-    name: ep.name ?? ep.id,
+    name: ep.id,
     baseUrl: base,
     api: (ep.api ?? DEFAULT_API) as ProviderConfig["api"],
     ...(ep.apiKey ? { apiKey: ep.apiKey } : {}),

@@ -1,0 +1,14 @@
+{
+  "name": "pi-auto-provider",
+  "version": "0.0.1",
+  "description": "Auto-register OpenAI/Anthropic/Google-compatible endpoints as pi providers",
+  "keywords": ["pi-package"],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+ssh://git@github.com/naartjie/pi-auto-provider.git"
+  },
+  "pi": {
+    "extensions": ["./index.ts"]
+  }
+}

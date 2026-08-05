@@ -1,0 +1,5 @@
+# Local config with live API keys — never commit
+endpoints.json
+
+# Logs
+*.log

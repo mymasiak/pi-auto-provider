@@ -1,0 +1,16 @@
+{
+  "_doc": "Copy to endpoints.json and fill in your endpoints. API keys may be literal or $ENV_VAR / ${ENV_VAR} references.",
+  "endpoints": [
+    {
+      "id": "my-llm",
+      "name": "My LLM",
+      "baseUrl": "https://api.example.com/v1",
+      "apiKey": "$MY_LLM_API_KEY",
+      "api": "openai-completions",
+      "compat": {
+        "maxTokensField": "max_tokens",
+        "supportsReasoningEffort": true
+      }
+    }
+  ]
+}

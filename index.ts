@@ -11,7 +11,7 @@
 // per model. The endpoint-level "reasoning" and "input" fields act as
 // fallback defaults for models lacking capability data.
 //
-//   endpoints.json (next to this file):
+//   endpoints.json (canonical location: ~/.pi/agent/config/pi-auto-provider-endpoints.json):
 //   {
 //     "endpoints": [
 //       {
@@ -28,6 +28,11 @@
 //     ]
 //   }
 //
+//   Config is read from ~/.pi/agent/config/pi-auto-provider-endpoints.json (the
+//   standard pi package config location). A legacy endpoints.json next to this
+//   file is still honored as a fallback. Set $PI_AUTO_PROVIDER_CONFIG to point
+//   at a different endpoints.json.
+//
 //   api: "openai-completions" (default) | "openai-responses" |
 //        "anthropic-messages" | "google-generative-ai"
 //
@@ -42,7 +47,9 @@
 // pi-native debug output via console.log, covering config resolution, per-
 // endpoint discovery requests, capability detection, and registration.
 
-import { readFileSync } from "node:fs";
+import { readFileSync, existsSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { ExtensionAPI, ProviderConfig } from "@earendil-works/pi-coding-agent";
 
@@ -102,21 +109,42 @@ function isNonChat(m: RawModel): boolean {
 
 // ── Config loading ──────────────────────────────────────────────────────
 
+/** Standard pi package config dir: ~/.pi/agent/config (PI_CODING_AGENT_DIR overridable). */
+function defaultConfigPath(): string {
+  const agentDir = process.env.PI_CODING_AGENT_DIR ?? join(homedir(), ".pi", "agent");
+  return join(agentDir, "config", "pi-auto-provider-endpoints.json");
+}
+
+/** Legacy location next to this extension file. */
+function legacyConfigPath(): string {
+  return fileURLToPath(new URL("./endpoints.json", import.meta.url));
+}
+
 function loadConfig(): { endpoints?: Endpoint[] } | null {
-  const path =
-    process.env.PI_AUTO_PROVIDER_CONFIG ??
-    fileURLToPath(new URL("./endpoints.json", import.meta.url));
-  debug(`config path: ${path}`);
+  const explicit = process.env.PI_AUTO_PROVIDER_CONFIG;
+  const canonical = defaultConfigPath();
+  const legacy = legacyConfigPath();
+  // Fall back to the legacy location only when no explicit path is set and the
+  // canonical one is absent.
+  const useLegacy = !explicit && !existsSync(canonical) && existsSync(legacy);
+  const path = useLegacy ? legacy : explicit ?? canonical;
+  debug(`config path: ${path}${useLegacy ? " (legacy fallback)" : ""}`);
   try {
     const config = JSON.parse(readFileSync(path, "utf8")) as { endpoints?: Endpoint[] };
     const ids = (config.endpoints ?? []).map((e) => e.id).join(", ");
     debug(`parsed config: ${config.endpoints?.length ?? 0} endpoint(s): ${ids || "(none)"}`);
+    if (useLegacy) {
+      console.log(
+        `[pi-auto-provider] using legacy config ${legacy} — move it to ${canonical} ` +
+          `(or set $PI_AUTO_PROVIDER_CONFIG)`,
+      );
+    }
     return config;
   } catch (err) {
     const code = (err as NodeJS.ErrnoException)?.code;
     if (code === "ENOENT") {
       console.log(
-        `[pi-auto-provider] no config at ${path} yet — add endpoints there to register providers`,
+        `[pi-auto-provider] no config at ${canonical} yet — add endpoints there to register providers`,
       );
     } else {
       console.error(

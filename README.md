@@ -47,6 +47,16 @@ reasoning and vision are auto-detected per model; the endpoint-level `reasoning`
 Pick an `id` that does not shadow a built-in provider (opencode-go, deepseek, ...) or you
 will override its models.
 
+## Config resolution
+
+1. `$PI_AUTO_PROVIDER_CONFIG` (explicit override), if set
+2. `~/.pi/agent/config/pi-auto-provider-endpoints.json` (canonical; `~/.pi/agent` can be
+   overridden with `PI_CODING_AGENT_DIR`)
+3. `./endpoints.json` next to the extension file (legacy fallback, with a notice)
+
+Your live config with API keys should stay out of the repo — the canonical location is
+outside the extension directory entirely.
+
 ## Debug logging
 
 Set `PI_AUTO_PROVIDER_DEBUG=1` (or any truthy value) to enable verbose pi-native debug

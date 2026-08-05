@@ -1,5 +1,5 @@
 {
-  "_doc": "Copy to endpoints.json and fill in your endpoints. API keys may be literal or $ENV_VAR / ${ENV_VAR} references.",
+  "_doc": "Copy to ~/.pi/agent/config/pi-auto-provider-endpoints.json and fill in your endpoints. API keys may be literal or $ENV_VAR / ${ENV_VAR} references. Override the path with $PI_AUTO_PROVIDER_CONFIG.",
   "endpoints": [
     {
       "id": "my-llm",

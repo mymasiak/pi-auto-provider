@@ -7,6 +7,20 @@ models from `{baseUrl}/models` at startup.
 No per-provider code needed: add an entry to `endpoints.json`, then `/reload` (or restart)
 and the provider + models appear in `/model` and `pi --list-models`.
 
+## Model list refresh
+
+There is no fixed refresh interval — the catalog is fetched whenever the extension runs
+and whenever pi asks for a refresh:
+
+- **Startup** and **`/reload`** (also session changes that reload extensions)
+- **Every model-picker open** (Ctrl+L) — each provider registers a `refreshModels`
+  callback, so pi re-fetches `{baseUrl}/models` on demand and swaps in the new list
+- **`pi update --models`** — forces an immediate refresh of all provider catalogs
+
+A failed refresh keeps the previously registered catalog (pi falls back to cached models
+and reports the error in the model picker), so a flaky gateway never empties your model
+list.
+
 ## Setup
 
 1. Copy the template: `cp endpoints.json.example endpoints.json`
@@ -55,6 +69,19 @@ will override its models.
 Your live config with API keys should stay out of the repo — the canonical location is
 outside the extension directory entirely.
 
+## Error handling
+
+- Per-request timeout (default **10s**, override with `PI_AUTO_PROVIDER_TIMEOUT_MS`), so a
+dead endpoint can never hang pi startup
+- Up to 2 retries with backoff (500ms, 1s) for transient failures — network errors and
+  HTTP 408/429/5xx; auth/config errors (4xx) are never retried
+- HTTP errors include a truncated response body; non-JSON responses report their
+  content-type instead of a cryptic parse error
+- Endpoints are discovered **in parallel** — one failure never blocks the others
+- Config validation: missing/duplicate `id`s and invalid `baseUrl`s are skipped with an
+  explicit error; an `apiKey` referencing an unset env var warns instead of silently
+  registering without auth
+
 ## Debug logging
 
 Set `PI_AUTO_PROVIDER_DEBUG=1` (or any truthy value) to enable verbose pi-native debug
@@ -64,5 +91,5 @@ logging (`console.log` from the extension, visible in pi's process output):
 PI_AUTO_PROVIDER_DEBUG=1 pi
 ```
 
-This logs config resolution, per-endpoint discovery requests, capability detection per
-model, and registration results.
+This logs config resolution, per-endpoint discovery requests (including retries),
+capability detection per model, and registration results.

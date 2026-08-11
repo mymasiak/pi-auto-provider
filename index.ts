@@ -122,9 +122,7 @@ function loadConfig(): { endpoints?: Endpoint[] } | null {
   } catch (err) {
     const code = (err as NodeJS.ErrnoException)?.code;
     if (code === "ENOENT") {
-      console.log(
-        `[pi-auto-provider] no config at ${path} yet — add endpoints there to register providers`,
-      );
+      debug(`no config at ${path} yet — add endpoints there to register providers`);
     } else {
       console.error(
         `[pi-auto-provider] cannot read config ${path}: ${err instanceof Error ? err.message : err}`,
@@ -204,9 +202,8 @@ async function register(pi: ExtensionAPI, ep: Endpoint): Promise<void> {
     models,
   };
   pi.registerProvider(ep.id, config);
-  debug(`"${ep.id}": registered provider, ${models.length} chat models`);
-  console.log(
-    `[pi-auto-provider] "${ep.id}": ${models.length} chat models, ` +
+  debug(
+    `"${ep.id}": registered provider, ${models.length} chat models, ` +
       `${reasoningCount} thinking, ${visionCount} vision | ${base}`,
   );
 }
@@ -226,6 +223,6 @@ export default async function (pi: ExtensionAPI) {
     }
   }
   if (endpoints.length > 0) {
-    console.log(`[pi-auto-provider] done — ${endpoints.length} endpoint(s)`);
+    debug(`done — ${endpoints.length} endpoint(s)`);
   }
 }
